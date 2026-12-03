@@ -8,8 +8,10 @@ const REQUIRED_COLOR = "#E39A9C";
 /**
  * Builds the .xlsx template admins download before filling in listings.
  *
- * Row 1 is the header the importer matches on, row 2 is a filled example, and
- * row 3 carries the per-column hint so the sheet is self-explanatory.
+ * The "Properties" sheet holds only the header row and one filled example, so
+ * the importer never mistakes guidance text for data. Per-column hints live on
+ * a separate "Instructions" sheet, which the importer ignores because it only
+ * reads the first sheet.
  */
 export async function buildPropertyTemplate(): Promise<Buffer> {
   const header = importColumns.map((column) => ({
@@ -28,20 +30,35 @@ export async function buildPropertyTemplate(): Promise<Buffer> {
     wrap: true,
   }));
 
-  const hint = importColumns.map((column) => ({
-    value: column.note ?? "",
-    color: "#9A9A9A",
-    fontStyle: "italic" as const,
-    align: "left" as const,
-    wrap: true,
-  }));
+  const instructionsHeader = [
+    { value: "Column", fontWeight: "bold" as const, backgroundColor: HEADER_BACKGROUND, color: HEADER_COLOR },
+    { value: "Required", fontWeight: "bold" as const, backgroundColor: HEADER_BACKGROUND, color: HEADER_COLOR },
+    { value: "Notes", fontWeight: "bold" as const, backgroundColor: HEADER_BACKGROUND, color: HEADER_COLOR },
+  ];
 
-  const buffer = await writeXlsxFile([header, example, hint], {
-    columns: importColumns.map((column) => ({
-      width: Math.min(Math.max(column.header.length + 6, 14), 34),
-    })),
-    sheet: "Properties",
-  });
+  const instructions = importColumns.map((column) => [
+    { value: column.header, align: "left" as const },
+    { value: column.required ? "Yes" : "No", align: "left" as const },
+    { value: column.note ?? "", align: "left" as const, wrap: true },
+  ]);
+
+  const buffer = await writeXlsxFile(
+    [
+      {
+        data: [header, example],
+        sheet: "Properties",
+        columns: importColumns.map((column) => ({
+          width: Math.min(Math.max(column.header.length + 6, 14), 34),
+        })),
+      },
+      {
+        data: [instructionsHeader, ...instructions],
+        sheet: "Instructions",
+        columns: [{ width: 22 }, { width: 10 }, { width: 60 }],
+      },
+    ],
+    {},
+  );
 
   return buffer.toBuffer();
 }
