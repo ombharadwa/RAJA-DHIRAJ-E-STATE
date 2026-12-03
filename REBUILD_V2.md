@@ -185,6 +185,51 @@ scroll-aware backdrop, active-link underline, mobile drawer with scroll-lock and
 Escape handling) and [`components/site-footer.tsx`](./components/site-footer.tsx)
 (four-column footer with the discreet admin link).
 
+## Deployment
+
+The app is deployed on Vercel and auto-deploys from `main` on
+[`ombharadwa/RAJA-DHIRAJ-E-STATE`](https://github.com/ombharadwa/RAJA-DHIRAJ-E-STATE).
+
+- **Production URL:** https://raja-dhiraj-estate.vercel.app
+- **Database:** Neon Postgres, provisioned through the Vercel Marketplace and
+  connected to the project as `DATABASE_URL` / `DATABASE_URL_UNPOOLED`.
+
+### Environment variables
+
+| Variable                     | Environments             | Notes                                        |
+| ---------------------------- | ------------------------ | -------------------------------------------- |
+| `DATABASE_URL`               | all                      | Injected by the Neon integration.            |
+| `ADMIN_PASSWORD`             | production, preview, dev | Stored as a Vercel secret.                    |
+| `NEXT_PUBLIC_SITE_URL`       | production               | Used for absolute URLs in metadata.           |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER`| production               | Digits only, with country code.               |
+
+### First-time database setup
+
+The build never touches the database, so the schema has to be pushed once by
+hand. Pull the production connection string, then push and seed:
+
+```bash
+vercel env pull .env.production.local --environment production
+# export DATABASE_URL from that file, then:
+npx prisma db push
+npx prisma db seed
+```
+
+`prisma db push` is used rather than `migrate deploy` because the project has no
+migration history yet. Once migrations exist, switch to `prisma migrate deploy`.
+
+### Notes on the build
+
+`prisma generate` and `next build` both run without a reachable database:
+
+- `prisma.config.ts` reads `process.env.DATABASE_URL` directly instead of
+  Prisma's `env()` helper, which throws when the variable is missing.
+- `lib/prisma.ts` creates the client on first use behind a `Proxy`, so importing
+  a route module during page-data collection does not open a connection.
+
+A missing `DATABASE_URL` therefore surfaces as a runtime error on the pages that
+need data, not as a failed build.
+
 ## Data model
 
 `prisma/schema.prisma` defines:
